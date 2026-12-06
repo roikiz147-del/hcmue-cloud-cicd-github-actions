@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  1-Click AWS CloudFormation Stack cho Do An Dien Toan Dam May (SV: Tran Hao Kiet - DHSP TP.HCM).
+  Tu dong khoi tao: GitHub OIDC Provider, IAM Role Least-Privilege cho GitHub Actions,
+  Amazon ECR Repository va App Runner ECR Access Role.
+
+Parameters:
+  GitHubOrgOrUser:
+    Type: String
+    Default: roikiz147-del
+    Description: Ten tai khoan GitHub hoac Organization cua ban
+  GitHubRepoName:
+    Type: String
+    Default: hcmue-cloud-cicd-github-actions
+    Description: Ten Repository tren GitHub
+  ECRRepositoryName:
+    Type: String
+    Default: hcmue-cloud-cicd-demo
+    Description: Ten kho chua Docker Image tren Amazon ECR
+
+Resources:
+  # 1. Nha cung cap danh tinh OpenID Connect (OIDC) cho GitHub Actions
+  GitHubOIDCProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+
+  # 2. Kho chua Container Amazon ECR kem chinh sach don dep tiet kiem chi phi
+  AppECRRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Ref ECRRepositoryName
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Chi giu 10 Docker image gan nhat de tiet kiem dung luong Free Tier",
+                "selection": {
+                  "tagStatus": "any",
+                  "countType": "imageCountMoreThan",
+                  "countNumber": 10
+                },
+                "action": { "type": "expire" }
+              }
+            ]
+          }
+
+  # 3. IAM Role danh cho GitHub Actions (Chi tin tuong dung Repo cua ban!)
+  GitHubActionsDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "HCMUE-GitHubActions-OIDC-Role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOIDCProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrgOrUser}/${GitHubRepoName}:*"
+      Policies:
+        - PolicyName: LeastPrivilegeECRAndAppRunnerDeploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ECRAuthToken
+                Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: ECRPushPullImage
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:CompleteLayerUpload
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                Resource: !GetAtt AppECRRepository.Arn
+              - Sid: TriggerAppRunnerDeploy
+                Effect: Allow
+                Action:
+                  - apprunner:StartDeployment
+                  - apprunner:DescribeService
+                  - apprunner:ListOperations
+                Resource: "*"
+
+  # 4. IAM Role giup AWS App Runner tu dong keo Image tu Amazon ECR
+  AppRunnerECRAccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "HCMUE-AppRunner-ECR-AccessRole-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: build.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess
+
+Outputs:
+  AWSRoleArnForGitHubVariables:
+    Description: Copy gia tri nay dan vao bien AWS_ROLE_ARN trong GitHub Repo Variables
+    Value: !GetAtt GitHubActionsDeployRole.Arn
+  ECRRepositoryNameOutput:
+    Description: Ten ECR Repository de dien vao bien ECR_REPOSITORY
+    Value: !Ref AppECRRepository
+  ECRRepositoryUriOutput:
+    Description: Duong dan day du cua kho chua Docker tren AWS ECR
+    Value: !GetAtt AppECRRepository.RepositoryUri
+  AppRunnerECRAccessRoleArn:
+    Description: IAM Role chon khi tao dich vu AWS App Runner tu ECR
+    Value: !GetAtt AppRunnerECRAccessRole.Arn

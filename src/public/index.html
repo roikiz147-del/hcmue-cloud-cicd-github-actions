@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud CI/CD Live Dashboard | Trần Hào Kiệt - HCMUE</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+    }
+    [data-theme="violet"] {
+      --accent: #8b5cf6;
+      --accent-soft: rgba(139, 92, 246, 0.16);
+    }
+    [data-theme="amber"] {
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.16);
+    }
+    [data-theme="sky"] {
+      --accent: #0ea5e9;
+      --accent-soft: rgba(14, 165, 233, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, var(--accent-soft), transparent 45%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 28px 18px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1040px; margin: 0 auto; }
+    .header-banner {
+      background: var(--card);
+      border: 1px solid var(--accent);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .pulse {
+      width: 9px; height: 9px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--accent);
+    }
+    h1 { font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+    .subtitle { color: var(--muted); font-size: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+    .card-value { font-size: 18px; font-weight: 700; word-break: break-word; }
+    .mono { font-family: Consolas, 'Courier New', monospace; color: var(--accent); }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+    .pipeline-step {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: 10px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    .step-ok { color: var(--accent); font-weight: 700; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-top: 10px; }
+    input {
+      width: 100%; padding: 8px 12px; margin-top: 4px;
+      border-radius: 8px; border: 1px solid var(--border);
+      background: #0b1120; color: var(--text); font-size: 14px;
+    }
+    button {
+      margin-top: 14px; width: 100%; padding: 10px 16px;
+      border: none; border-radius: 10px;
+      background: var(--accent); color: #0b1120;
+      font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .cost-result {
+      margin-top: 14px; padding: 12px; border-radius: 10px;
+      background: var(--accent-soft); border: 1px solid var(--accent);
+      font-size: 13px;
+    }
+    footer {
+      margin-top: 26px; text-align: center; color: var(--muted); font-size: 13px;
+      border-top: 1px solid var(--border); padding-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-banner">
+      <div>
+        <div class="badge"><span class="pulse"></span> <span id="version-badge">Đang tải...</span></div>
+        <h1 id="banner-title">Hệ thống Cloud CI/CD Zero-Touch</h1>
+        <p class="subtitle" id="project-meta">Trường Đại học Sư phạm TP.HCM — Học phần Điện toán Đám mây</p>
+      </div>
+      <div style="text-align: right">
+        <div class="card-label">Trạng thái Health Check</div>
+        <div class="card-value mono" id="health-status">CHECKING...</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-label">Nền tảng Public Cloud</div>
+        <div class="card-value" id="cloud-provider">...</div>
+        <div class="subtitle" id="cloud-service">...</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Mã Git Commit (SHA)</div>
+        <div class="card-value mono" id="commit-sha">...</div>
+        <div class="subtitle" id="started-at">...</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Container Hostname</div>
+        <div class="card-value mono" id="hostname">...</div>
+        <div class="subtitle" id="node-ver">...</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Thời gian Hoạt động (Uptime)</div>
+        <div class="card-value mono" id="uptime">0s</div>
+        <div class="subtitle" id="region">...</div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Chuỗi Tự động hóa Zero-Touch đã thực thi</h3>
+        <div class="pipeline-step"><span class="step-ok">✔ 1.</span> Git Push kích hoạt GitHub Actions Webhook</div>
+        <div class="pipeline-step"><span class="step-ok">✔ 2.</span> Kiểm tra Cú pháp &amp; Vượt qua 100% Jest Unit Tests</div>
+        <div class="pipeline-step"><span class="step-ok">✔ 3.</span> Xác thực bảo mật OIDC (Không lưu khóa tĩnh)</div>
+        <div class="pipeline-step"><span class="step-ok">✔ 4.</span> Đóng gói Multi-stage Docker &amp; Đẩy lên Container Registry</div>
+        <div class="pipeline-step"><span class="step-ok">✔ 5.</span> Triển khai Không gián đoạn &amp; Vượt qua Smoke Health Check</div>
+      </div>
+
+      <div class="card">
+        <h3>Công cụ Ước tính Chi phí Cloud CI/CD (AWS vs Azure)</h3>
+        <label>Số giờ hoạt động thực tế / tháng (Active Hours):
+          <input type="number" id="inp-hours" value="120" min="1" max="744" />
+        </label>
+        <label>Tổng số phút chạy GitHub Actions / tháng:
+          <input type="number" id="inp-mins" value="80" min="0" max="10000" />
+        </label>
+        <button onclick="calcCost()">Tính toán Chi phí Đám mây</button>
+        <div id="cost-box" class="cost-result">Đang tính toán...</div>
+      </div>
+    </div>
+
+    <footer>
+      Đồ án Học phần Điện toán Đám mây • Sinh viên thực hiện: <strong>Trần Hào Kiệt</strong> • GVHD: <strong>Thầy Long An Bửu</strong> • Khoa CNTT - ĐHSP TP.HCM
+    </footer>
+  </div>
+
+  <script>
+    async function loadTelemetry() {
+      try {
+        const [infoRes, healthRes] = await Promise.all([
+          fetch('/api/info'),
+          fetch('/api/health')
+        ]);
+        const info = await infoRes.json();
+        const health = await healthRes.json();
+
+        document.documentElement.setAttribute('data-theme', info.release.themeAccent || 'emerald');
+        document.getElementById('version-badge').textContent = 'RELEASE ' + info.release.version;
+        document.getElementById('banner-title').textContent = info.release.banner;
+        document.getElementById('project-meta').textContent =
+          `${info.project.university} • SV: ${info.project.student} • GVHD: ${info.project.instructor}`;
+
+        document.getElementById('health-status').textContent =
+          health.status === 'healthy' ? '200 OK • HEALTHY' : 'DEGRADED';
+        document.getElementById('cloud-provider').textContent = info.runtime.cloudProvider;
+        document.getElementById('cloud-service').textContent = info.runtime.cloudService;
+        document.getElementById('commit-sha').textContent = String(info.release.commitSha).slice(0, 12);
+        document.getElementById('started-at').textContent = 'Khởi chạy: ' + new Date(info.release.startedAt).toLocaleString('vi-VN');
+        document.getElementById('hostname').textContent = info.runtime.hostname;
+        document.getElementById('node-ver').textContent = 'Node ' + info.runtime.nodeVersion + ' (' + info.runtime.platform + ')';
+        document.getElementById('uptime').textContent = health.uptimeSeconds + ' giây';
+        document.getElementById('region').textContent = 'Region: ' + info.runtime.region;
+      } catch (e) {
+        document.getElementById('health-status').textContent = 'OFFLINE';
+      }
+    }
+
+    async function calcCost() {
+      const activeHours = Number(document.getElementById('inp-hours').value);
+      const buildMinutes = Number(document.getElementById('inp-mins').value);
+      const res = await fetch('/api/calculate-cost', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vcpu: 0.25, memoryGb: 0.5, activeHours, buildMinutes })
+      });
+      const data = await res.json();
+      const box = document.getElementById('cost-box');
+      if (data.error) {
+        box.textContent = 'Lỗi: ' + data.error;
+        return;
+      }
+      box.innerHTML =
+        `<div>• <strong>AWS (ECR + App Runner):</strong> ~$${data.awsTotalUsd} / tháng</div>` +
+        `<div>• <strong>Azure (ACR + Container Apps):</strong> ~$${data.azureTotalUsd} / tháng</div>` +
+        `<div style="margin-top:4px;opacity:0.9">• ${data.freeTierNote}</div>`;
+    }
+
+    loadTelemetry();
+    calcCost();
+    setInterval(loadTelemetry, 5000);
+  </script>
+</body>
+</html>

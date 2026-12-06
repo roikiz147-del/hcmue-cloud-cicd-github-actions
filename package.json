@@ -1,0 +1,28 @@
+{
+  "name": "hcmue-cloud-cicd-demo",
+  "version": "1.0.0",
+  "description": "Đồ án Điện toán Đám mây - Luồng CI/CD Zero-Touch qua GitHub Actions với AWS & Azure (SV: Trần Hào Kiệt - ĐHSP TP.HCM)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "lint": "node --check src/config.js && node --check src/app.js && node --check src/server.js",
+    "test": "jest --verbose"
+  },
+  "keywords": [
+    "cloud-computing",
+    "ci-cd",
+    "github-actions",
+    "aws",
+    "azure",
+    "hcmue"
+  ],
+  "author": "Trần Hào Kiệt - Khoa CNTT - Trường ĐHSP TP.HCM",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}
