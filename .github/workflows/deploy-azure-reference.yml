@@ -1,0 +1,71 @@
+# ==============================================================================
+# WORKFLOW ĐỐI CHIẾU: TRIỂN KHAI TỰ ĐỘNG LÊN MICROSOFT AZURE (ACR + ACA)
+# Dùng để nghiên cứu so sánh đa đám mây (AWS vs Azure) trong Báo cáo Đồ án
+# Chỉ kích hoạt thủ công (workflow_dispatch) khi cấu hình tài khoản Azure
+# ==============================================================================
+
+name: CD Reference - Deploy to Microsoft Azure (ACR + Container Apps)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Môi trường triển khai trên Microsoft Azure"
+        required: true
+        default: "production"
+
+permissions:
+  id-token: write   # Bắt buộc cho Microsoft Entra ID Workload Identity Federation (OIDC)
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+  AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-hcmue-cloud-cicd' }}
+  ACR_NAME: ${{ vars.ACR_NAME || 'acrhcmuecicd' }}
+  CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME || 'ca-hcmue-cicd-demo' }}
+
+jobs:
+  ci-test:
+    name: "1. CI - Jest Automated Unit Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  cd-deploy-azure:
+    name: "2. CD - Deploy to Azure Container Apps via OIDC"
+    needs: ci-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kéo mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Đăng nhập Microsoft Azure bằng OIDC (Không dùng Client Secret tĩnh)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build & Push Docker Image lên Azure Container Registry (ACR)
+        run: |
+          az acr login --name ${{ env.ACR_NAME }}
+          docker build \
+            --build-arg GIT_COMMIT_SHA=${{ github.sha }} \
+            -t ${{ env.ACR_NAME }}.azurecr.io/hcmue-cicd:${{ github.sha }} \
+            -t ${{ env.ACR_NAME }}.azurecr.io/hcmue-cicd:latest .
+          docker push ${{ env.ACR_NAME }}.azurecr.io/hcmue-cicd:${{ github.sha }}
+          docker push ${{ env.ACR_NAME }}.azurecr.io/hcmue-cicd:latest
+
+      - name: Cập nhật Revision mới lên Azure Container Apps (Zero Downtime)
+        uses: azure/container-apps-deploy-action@v2
+        with:
+          containerAppName: ${{ env.CONTAINER_APP_NAME }}
+          resourceGroup: ${{ env.AZURE_RESOURCE_GROUP }}
+          imageToDeploy: ${{ env.ACR_NAME }}.azurecr.io/hcmue-cicd:${{ github.sha }}
